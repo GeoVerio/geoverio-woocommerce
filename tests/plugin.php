@@ -47,11 +47,36 @@ $_POST['gv_value'] = [];
 render();
 check($requests === 0);
 $_POST['gv_value'] = '100 Main St';
-$response = '{"network":{"org":"<script>"},"geo":{"matched_address":"<script>"},"rate":{"status":"resolved","total_rate":0.0925}}';
+$response = '{"network":{"org":"<script>"},"geo":{"matched_address":"<script>"},"rate":{"status":"resolved","total_rate":0.0925,"confidence":"rooftop"}}';
 $html = render();
 check($requests === 1 && str_contains($html, '&lt;script&gt;') && !str_contains($html, 'fixture'));
 check(str_contains($html,'$15.54'));
 check(str_contains(render(), 'Wait five seconds') && $requests === 1);
+$busy = false;
+foreach ([null, 'none', 'state_base', 'last_known', 'unexpected'] as $precision) {
+    $busy = false;
+    $response = json_encode(['rate'=>['status'=>'resolved','confidence'=>$precision,'total_rate'=>0.0925]]);
+    $html = render();
+    check(str_contains($html, 'Estimate unavailable') && !str_contains($html, 'Estimated total'));
+}
+foreach (['manual_lookup', 'no_sales_tax', 'disabled', 'error', null] as $status) {
+    $busy = false;
+    $response = json_encode(['rate'=>['status'=>$status, 'confidence'=>'rooftop', 'total_rate'=>0.0925]]);
+    $html = render();
+    check(str_contains($html, 'Rate unresolved') && !str_contains($html, 'Estimated total'));
+}
+foreach ([-0.01, 5, '0.0925', true, null, []] as $value) {
+    $busy = false;
+    $response = json_encode(['rate'=>['status'=>'resolved', 'confidence'=>'rooftop', 'total_rate'=>$value]]);
+    $html = render();
+    check(str_contains($html, 'Rate unresolved') && !str_contains($html, 'Estimated tax'));
+}
+foreach (['rooftop','coordinates','zip+4','zip-level','zip-centroid','jurisdiction','statewide-flat'] as $precision) {
+    $busy = false;
+    $response = json_encode(['rate'=>['status'=>'resolved', 'confidence'=>$precision, 'total_rate'=>0]]);
+    $html = render();
+    check(str_contains($html, '$0.00') && str_contains($html, '$168.00'));
+}
 $busy = false;
 $response = 'invalid';
 check(str_contains(render(), 'No usable response'));

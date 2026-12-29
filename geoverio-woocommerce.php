@@ -2,7 +2,7 @@
 /**
  * Plugin Name: GeoVerio US Tax Preview
  * Description: Preview estimated sales tax for a sample US destination without changing checkout, orders or tax tables.
- * Version: 0.1.1
+ * Version: 0.1.2
  * License: GPL-2.0-or-later
  * License URI: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
  * SPDX-License-Identifier: GPL-2.0-or-later
@@ -87,8 +87,12 @@ function report(): array
         throw new \RuntimeException('No usable response. Try again later.');
     }
     $rate = $data['rate']['total_rate'] ?? null;
-    if (($data['rate']['status'] ?? '') !== 'resolved' || !is_numeric($rate) || $rate < 0 || $rate > 1) {
+    if (($data['rate']['status'] ?? '') !== 'resolved' || (!is_int($rate) && !is_float($rate)) || $rate < 0 || $rate > 1) {
         throw new \RuntimeException('Rate unresolved. Check the destination or try a full street address.');
+    }
+    $supported = ['rooftop', 'coordinates', 'zip+4', 'zip-level', 'zip-centroid', 'jurisdiction', 'statewide-flat'];
+    if (!in_array($data['rate']['confidence'] ?? null, $supported, true)) {
+        throw new \RuntimeException('Estimate unavailable. Verify the current local rate before charging.');
     }
     $cents = (int) round((float) $amount * 100);
     $tax = (int) round($cents * $rate);
